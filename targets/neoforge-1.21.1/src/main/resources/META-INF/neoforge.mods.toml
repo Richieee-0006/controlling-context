@@ -15,14 +15,14 @@ config = "ctrlcontext.mixins.json"
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
-versionRange = "[${neo_version},)"
+versionRange = "[21,)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.${mod_id}]]
 modId = "minecraft"
 type = "required"
-versionRange = "[${minecraft_version},1.22)"
+versionRange = "[1.21,1.22)"
 ordering = "NONE"
 side = "CLIENT"
 
