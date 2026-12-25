@@ -111,7 +111,7 @@ def main() -> None:
         return
     entry = pick(index, mc, loaders)
     if entry is None:
-        log(f"{ctrl}: no addon build for mc {mc} / {loaders}. See README, "Adding a target"")
+        log(f"{ctrl}: no addon build for mc {mc} / {loaders}. See README, 'Adding a target'")
         return
 
     src = os.path.join(STORE, entry["file"])
