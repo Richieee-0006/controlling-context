@@ -87,8 +87,9 @@ hook/install-to-store.sh              # repo root (Forge 1.20.1)
 hook/install-to-store.sh targets/neoforge-1.21.1
 ```
 
-Then in Prism: *Settings → Custom Commands → Pre-launch command*:
-`~/.local/share/controlling-context/prism-install-ctrlcontext.py` (use the absolute path).
+Then in Prism: *Settings → Minecraft → Custom Commands → Pre-launch command*, set the **absolute** path, e.g.
+`/home/<you>/.local/share/controlling-context/prism-install-ctrlcontext.py`. Prism does not expand `~`:
+with `~` the launch fails with `execve: No such file or directory` / `Pre-Launch command failed`.
 
 ## Build
 
