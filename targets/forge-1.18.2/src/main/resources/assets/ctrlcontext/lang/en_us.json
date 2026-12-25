@@ -1,0 +1,11 @@
+{
+  "ctrlcontext.context.UNIVERSAL": "Anytime (clashes with everything)",
+  "ctrlcontext.context.IN_GAME": "In game, no screen open",
+  "ctrlcontext.context.GUI": "In a screen (GUI)",
+  "ctrlcontext.context.custom": "Custom context: %s",
+  "ctrlcontext.tooltip.context": "Context: %s",
+  "ctrlcontext.tooltip.clash": "Clashes (can fire together):",
+  "ctrlcontext.tooltip.harmless": "Same key, never active together:",
+  "ctrlcontext.tooltip.more": "+%s more",
+  "ctrlcontext.group.header": "%s  (%s)"
+}
