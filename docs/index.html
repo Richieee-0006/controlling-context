@@ -132,15 +132,19 @@
 cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></pre>
 
 <h3>Automaticky přes Prism (jen u tebe lokálně)</h3>
-<p>Skript <code>hook/prism-install-ctrlcontext.py</code> se spouští před startem instance. Najde v <code>mods/</code> jar <code>Controlling*</code> a když má odpovídající build addonu (stejná verze Minecraftu i loader), zkopíruje ho jako <code>mods/ctrlcontext-addon.jar</code>. <b>Nic nemaže</b>, jen přepisuje vlastní soubor, a vždy skončí s kódem 0, takže nikdy nezablokuje start hry. Zápisy jdou do <code>~/.local/share/controlling-context/hook.log</code>.</p>
+<p>Skript <code>hook/prism-install-ctrlcontext.py</code> se spouští před startem instance. Najde v <code>mods/</code> Controlling (podle jména souboru, a když je jar přejmenovaný, podle tříd uvnitř), přečte z <code>mmc-pack.json</code> verzi Minecraftu a loader a v <code>~/.local/share/controlling-context/index.json</code> vybere build, jehož rozsah verzí Minecraftu instanci pokrývá. Ten zkopíruje jako <code>mods/ctrlcontext-addon.jar</code>. Verze Controlling nehraje roli, rozhoduje Minecraft a loader. Build mimo ověřenou verzi se nainstaluje s poznámkou <code>UNTESTED</code> v logu. <b>Nic nemaže</b>, jen přepisuje vlastní soubor, a vždy skončí s kódem 0, takže nikdy nezablokuje start hry. Zápisy jdou do <code>~/.local/share/controlling-context/hook.log</code>.</p>
 <p>Zbývá <b>jeden krok v GUI</b> (nechal jsem ho na tobě, protože Prism běží a přepsal by ruční úpravu konfigurace při ukončení):</p>
 <ol>
   <li>Prism Launcher → <b>Settings → Custom Commands</b>.</li>
   <li>Do <b>Pre-launch command</b> vlož: <code>/home/richieee/.local/share/controlling-context/prism-install-ctrlcontext.py</code></li>
   <li>Uložit. Platí pro všechny instance; ty bez Controlling hook přeskočí.</li>
 </ol>
-<p>Po každém novém buildu spusť <code>./hook/install-to-store.sh</code>, který vloží jar do úložiště, odkud hook čte. Úložiště obsahuje soubory <code>ctrlcontext-&lt;verze&gt;+mc&lt;mc&gt;-&lt;loader&gt;.jar</code>.</p>
-<p>Co už je nasazené: addon je teď v instancích <b>Valhelsia 6</b> a <b>Star Technology</b> (obě Controlling 12.0.2 pro Forge 1.20.1), protože jsem skript na nich vyzkoušel.</p>
+<p>Po každém novém buildu spusť <code>./hook/install-to-store.sh &lt;složka cíle&gt;</code>. Zkopíruje jar do úložiště a zapíše ho do <code>index.json</code> (loader, rozsah Minecraftu, ověřené verze). Hook funguje i na Fabric a Quilt: tam napíše do logu, že kontexty kláves neexistují, takže není co přidávat.</p>
+<p><b>Nový modpack s jinou verzí:</b> v logu hooku (<code>hook.log</code>) bude řádek „no addon build for mc X / loader“. Postavit nový cíl znamená zkopírovat nejbližší složku v <code>targets/</code>, upravit <code>gradle.properties</code> a <code>target.json</code>, doladit chyby překladu (jiný balíček nebo API vykreslování), <code>./gradlew build</code> a <code>install-to-store.sh</code>.</p>
+<p>Co už je nasazené: addon je v instancích, kde jsem ho zkoušel (Valhelsia 6, Star Technology, Create Aero &amp; Colonies, FTB Evolution 2, Reign of Nether, Vault Hunters). Prism instance si další jar přidává sám před startem.</p>
+
+<h3>Prism a zlib-ng (nesouvisí s addonem)</h3>
+<p>Při testu na Forge 1.18.2 a 1.19.2 Prism padal na „Processor failed, invalid outputs“. Java stažená Prismem používá systémový zlib, a tvůj je <code>zlib-ng-compat</code>. Ten komprimuje jinými bajty, takže <code>slim.jar</code> a <code>extra.jar</code> mají jiný SHA1, než čeká Forge. Systémová OpenJDK má zlib zabudovaný a vyrobí očekávané hashe (ověřeno na obou verzích). Řešení: instance Forge/NeoForge běží na systémové Javě (<code>hook/prism-set-java.py</code>: Java 17 do 1.20.4, 21 pro 1.20.5+, 25 pro 26.x). Skript upravuje <code>instance.cfg</code> a musí se spouštět při zavřeném Prismu, jinak Prism úpravu přepíše.</p>
 
 <h2 id="config">Konfigurace</h2>
 <p>Soubor <code>config/ctrlcontext-client.toml</code> v instanci (vznikne při prvním startu).</p>
@@ -157,14 +161,18 @@ cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></p
 <h2 id="compat">Kompatibilita</h2>
 <p>Mixiny míří na třídy Controlling podle názvu (<code>@Pseudo</code>, <code>require = 0</code>) a vnitřek řádku čtou reflexí podle <b>typu</b> polí, ne podle jejich jmen. Přejmenování polí ani chybějící třída addon nerozbijí, jen funkci vypnou. Chyba v hooku se zaloguje jednou a hook se vypne.</p>
 <table>
-  <tr><th>Controlling</th><th>Minecraft / loader</th><th>Stav</th></tr>
-  <tr><td>12.0.2</td><td>1.20.1 Forge</td><td class="ok">hotovo a vyzkoušeno ve hře (Valhelsia 6)</td></tr>
-  <tr><td>9.0</td><td>1.18.2 Forge (Vault Hunters)</td><td class="no">není; jiné API Minecraftu a jiný build</td></tr>
-  <tr><td>19.0.5</td><td>1.21.1 NeoForge (FTB Skies 2, Create Aero, Tensura)</td><td class="maybe">zatím ne; potřebuje samostatný build</td></tr>
-  <tr><td>26.x</td><td>26.1 NeoForge, 26.3 Fabric, 1.21.8 Fabric</td><td class="no">ne</td></tr>
-  <tr><td>2.1.x, 3.0.6</td><td>1.7.10 a starší (GTNH, GregBlock)</td><td class="no">jiný mod se stejným jménem, nepodporováno</td></tr>
+  <tr><th>Minecraft / loader</th><th>Rozsah v indexu</th><th>Ověřeno ve hře</th><th>Hooky</th></tr>
+  <tr><td>Forge 1.20.1 (Controlling 12.0.2)</td><td>1.20.1</td><td class="ok">Valhelsia 6</td><td>po <code>refreshEntry</code>, AT, vanilla accessor</td></tr>
+  <tr><td>NeoForge 1.21 až 1.21.1 (19.0.5)</td><td>1.21 – 1.21.1</td><td class="ok">Create Aero &amp; Colonies (1.21.1)</td><td>jako 1.20.1, balíček <code>screens.options.controls</code></td></tr>
+  <tr><td>NeoForge 26.1 (26.1.2.7)</td><td>26.1 – 26.1.2</td><td class="ok">FTB Evolution 2</td><td>nové vykreslování (<code>GuiGraphicsExtractor</code>), seznam se přestavuje přes API Controlling</td></tr>
+  <tr><td>Forge 1.19.2 (10.0)</td><td>1.19 – 1.19.2</td><td class="ok">Reign of Nether</td><td>render-time: přesměrování <code>same()</code>, <code>renderDecorations</code></td></tr>
+  <tr><td>Forge 1.18.2 (9.0)</td><td>1.18 – 1.18.2</td><td class="ok">testovací instance jen s Controlling</td><td>stejné jako 1.19.2</td></tr>
+  <tr><td>Fabric / Quilt (všechny verze)</td><td>–</td><td>–</td><td class="no">Fabric nemá kontexty kláves, není co přidat</td></tr>
+  <tr><td>Forge 1.20.2 – 1.20.6, 1.19.3/1.19.4, 1.17, 1.16 a starší, NeoForge 1.20.x, 1.21.2+</td><td>–</td><td class="no">nepostaveno</td><td>hook zapíše do logu, že build chybí</td></tr>
+  <tr><td>Controlling 2.1.x, 3.0.6 (1.7.10)</td><td>–</td><td class="no">jiný mod se stejným jménem</td><td>nepodporováno</td></tr>
 </table>
-<p><b>Důležité:</b> „na jakoukoliv verzi Controlling“ platí v rámci jedné verze Minecraftu a jednoho loaderu. Jiná verze Minecraftu nebo loader znamená samostatný build addonu, protože se liší API (balíčky Forge a NeoForge, vykreslování, konfigurace). Hook si správný build vybere podle <code>mmc-pack.json</code> a pro instanci bez buildu nic neudělá.</p>
+<p><b>Rozdíly mezi érami.</b> Od Minecraftu 1.20 se kolize počítá v <code>refreshEntry()</code> a vykresluje přes <code>GuiGraphics</code>. V 1.18 a 1.19 se počítá až při vykreslování řádku a tooltip kreslí <code>renderDecorations</code>, takže addon tam přesměrovává volání <code>KeyMapping.same()</code> a tooltip nahrazuje celý. Staré Controlling (9.x, 10.x) nemá vyhledávací syntaxi <code>key:</code>. Seskupení se tam zapíná volbou „Key“ v hledání. Filtr „Show Conflicts“ ve starých verzích addon neupravuje.</p>
+<p><b>Co „jakákoliv verze“ opravdu znamená.</b> Jeden jar pro všechno nejde, protože se mezi verzemi Minecraftu mění názvy tříd, API vykreslování a mapování. Addon proto existuje po cílech a hook vybere podle Minecraftu a loaderu. Nová verze Minecraftu bude vyžadovat nový cíl. Jinou verzi Controlling na stejném Minecraftu by to mělo zvládnout, protože čtu pole podle typu a mixiny mají <code>require = 0</code>. To jsem ale ověřil jen na verzích, které mám lokálně.</p>
 
 <h2 id="overeno">Ověřeno vs. odhad</h2>
 <table>
@@ -175,27 +183,33 @@ cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></p
   <tr><td>„Show Conflicts“ v Controlling porovnává jen kód klávesy</td><td class="ok">ověřeno ve zdroji i chováním ve hře</td></tr>
   <tr><td>Controlling v jaru má metodu <code>m_264257_</code>, ne <code>refreshEntry</code></td><td class="ok">ověřeno <code>javap</code> na reálném jaru (první verze tím selhala, opraveno)</td></tr>
   <tr><td>Zařazení neznámého vlastního kontextu podle jména</td><td class="maybe">heuristika; opravitelná přes <code>contextDomains</code></td></tr>
-  <tr><td>Chování u jiných verzí Controlling než 12.0.2</td><td class="maybe">neprozkoušeno, jen navrženo odolně</td></tr>
+  <tr><td>Chování u jiných verzí Controlling než ty v tabulce</td><td class="maybe">neprozkoušeno, jen navrženo odolně</td></tr>
+  <tr><td>Hash <code>slim.jar</code>/<code>extra.jar</code> se liší kvůli zlib-ng</td><td class="ok">ověřeno: stejný krok s Javou z Prismu dal hashe z chybového okna, se systémovou OpenJDK očekávané</td></tr>
+  <tr><td>Staré Forge 1.18/1.19 hooky (<code>m_6311_</code>, <code>m_90850_</code>, <code>m_7415_</code>)</td><td class="ok">názvy ověřeny <code>javap</code> na jarech Controlling 9.0 a 10.0, chování ve hře</td></tr>
 </table>
 
 <h2 id="omezeni">Omezení</h2>
 <ul>
-  <li>Jen Minecraft 1.20.1 Forge (viz kompatibilita).</li>
+  <li>Pokryté jsou jen cíle z tabulky kompatibility. Jiná verze Minecraftu znamená nový cíl.</li>
+  <li>Ve verzích 1.18 a 1.19 addon neupravuje „Show Conflicts“.</li>
   <li>Hlavička skupiny není klikatelná a nejde sbalit.</li>
-  <li>Seskupení se spouští jen filtrem <code>key:</code>, ne jiným hledáním.</li>
+  <li>Seskupení se spouští jen filtrem na klávesu (<code>key:</code>, nebo volba „Key“ ve starých verzích).</li>
   <li>Dlouhé id vlastních kontextů se v tooltipu zalamují uprostřed slova (jen vzhled).</li>
   <li>Podmínky „item v ruce“ addon nezná (viz výše).</li>
   <li>Začátek startu hry může zdržet dialog „Updating Essential…“ (nesouvisí s addonem; při testu jsem volil „Skip Update“).</li>
 </ul>
 
 <h2 id="vyvoj">Vývoj</h2>
-<pre><code>./gradlew build                 # build/libs/ctrlcontext-0.1.0.jar
-./hook/install-to-store.sh      # vloží jar do úložiště pro hook</code></pre>
+<pre><code>cd targets/&lt;cíl&gt; &amp;&amp; ./gradlew build        # build/libs/ctrlcontext-0.1.0.jar
+./hook/install-to-store.sh targets/&lt;cíl&gt;  # jar + zápis do index.json
+./hook/prism-set-java.py [--apply]      # systémová Java pro Forge/NeoForge instance (Prism zavřený)</code></pre>
+<p>Cíle: kořen repa (Forge 1.20.1), <code>targets/neoforge-1.21.1</code>, <code>targets/neoforge-26.1.2</code>, <code>targets/forge-1.19.2</code>, <code>targets/forge-1.18.2</code>. Forge 1.18/1.19 používá ForgeGradle 5 a Gradle 7.6, NeoForge ModDevGradle (26.x s Gradle 9.7 a Java 25).</p>
 <table>
   <tr><th>Soubor</th><th>Úloha</th></tr>
   <tr><td><code>mixin/ControllingKeyEntryMixin</code></td><td>po <code>refreshEntry</code> vymění tooltip a vyčistí falešnou kolizi</td></tr>
   <tr><td><code>mixin/ControllingScreenMixin</code></td><td>po <code>filterKeys(String)</code> filtruje „Show Conflicts“ a seskupuje</td></tr>
-  <tr><td><code>mixin/KeyBindsScreenAccess</code></td><td>accessor na vanilla seznam kláves</td></tr>
+  <tr><td><code>mixin/KeyBindsScreenAccess</code></td><td>accessor na vanilla seznam kláves (jen 1.20.1+)</td></tr>
+  <tr><td><code>mixin/ControllingListMixin</code>, <code>client/ScreenAccess</code></td><td>jen 1.18/1.19: tooltip přes <code>renderDecorations</code> a čtení seznamu reflexí</td></tr>
   <tr><td><code>client/ContextInfo</code></td><td>id, oblast a vztah dvou bindů (kolize, neškodné, nic)</td></tr>
   <tr><td><code>client/TooltipBuilder</code></td><td>sestavení tooltipu</td></tr>
   <tr><td><code>client/GroupingHelper</code>, <code>ContextHeaderEntry</code></td><td>seskupení a řádek nadpisu</td></tr>
