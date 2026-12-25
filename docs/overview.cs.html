@@ -136,7 +136,7 @@ cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></p
 <p>Zbývá <b>jeden krok v GUI</b> (nechal jsem ho na tobě, protože Prism běží a přepsal by ruční úpravu konfigurace při ukončení):</p>
 <ol>
   <li>Prism Launcher → <b>Settings → Custom Commands</b>.</li>
-  <li>Do <b>Pre-launch command</b> vlož: <code>/home/richieee/.local/share/controlling-context/prism-install-ctrlcontext.py</code></li>
+  <li>Do <b>Pre-launch command</b> vlož: <code>~/.local/share/controlling-context/prism-install-ctrlcontext.py</code></li>
   <li>Uložit. Platí pro všechny instance; ty bez Controlling hook přeskočí.</li>
 </ol>
 <p>Po každém novém buildu spusť <code>./hook/install-to-store.sh &lt;složka cíle&gt;</code>. Zkopíruje jar do úložiště a zapíše ho do <code>index.json</code> (loader, rozsah Minecraftu, ověřené verze). Hook funguje i na Fabric a Quilt: tam napíše do logu, že kontexty kláves neexistují, takže není co přidávat.</p>

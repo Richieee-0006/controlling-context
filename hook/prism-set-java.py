@@ -5,12 +5,19 @@ Prism's own Mojang JREs link the system libz; with zlib-ng the Forge installer's
 different bytes and fail the hash check. Run with Prism CLOSED (it rewrites instance.cfg on exit).
 Usage: prism-set-java.py [--apply]   (default: dry run)
 """
-import json, os, re, sys
+import json, os, re, subprocess, sys
 
 ROOT = os.path.expanduser("~/.local/share/PrismLauncher/instances")
-JAVA = {17: ("/usr/lib/jvm/java-17-openjdk/bin/java", "17.0.21.1"),
-        21: ("/usr/lib/jvm/java-21-openjdk/bin/java", "21.0.13.1"),
-        25: ("/usr/lib/jvm/java-25-openjdk/bin/java", "25.0.5.1")}
+# Arch-style layout; adjust for your distro. Versions are read from the binaries.
+JAVA_HOME = {v: f"/usr/lib/jvm/java-{v}-openjdk/bin/java" for v in (17, 21, 25)}
+
+
+def java_version(path: str) -> str:
+    out = subprocess.run([path, "-version"], capture_output=True, text=True).stderr
+    m = re.search(r'version "([^"]+)"', out)
+    if not m:
+        raise SystemExit(f"cannot read the version of {path}")
+    return m.group(1)
 
 
 def wanted(mc: str):
@@ -36,7 +43,11 @@ def main(apply: bool) -> None:
         if ver is None:
             print(f"skip   {name} (mc {comps.get('net.minecraft')})")
             continue
-        path, jv = JAVA[ver]
+        path = JAVA_HOME[ver]
+        if not os.path.exists(path):
+            print(f"skip   {name}: {path} not installed")
+            continue
+        jv = java_version(path)
         lines = open(cfg, encoding="utf-8").read().splitlines()
         want = {"OverrideJavaLocation": "true", "JavaPath": path, "JavaVersion": jv}
         out, seen = [], set()
