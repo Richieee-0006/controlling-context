@@ -174,6 +174,24 @@ cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></p
 <p><b>Rozdíly mezi érami.</b> Od Minecraftu 1.20 se kolize počítá v <code>refreshEntry()</code> a vykresluje přes <code>GuiGraphics</code>. V 1.18 a 1.19 se počítá až při vykreslování řádku a tooltip kreslí <code>renderDecorations</code>, takže addon tam přesměrovává volání <code>KeyMapping.same()</code> a tooltip nahrazuje celý. Staré Controlling (9.x, 10.x) nemá vyhledávací syntaxi <code>key:</code>. Seskupení se tam zapíná volbou „Key“ v hledání. Filtr „Show Conflicts“ ve starých verzích addon neupravuje.</p>
 <p><b>Co „jakákoliv verze“ opravdu znamená.</b> Jeden jar pro všechno nejde, protože se mezi verzemi Minecraftu mění názvy tříd, API vykreslování a mapování. Addon proto existuje po cílech a hook vybere podle Minecraftu a loaderu. Nová verze Minecraftu bude vyžadovat nový cíl. Jinou verzi Controlling na stejném Minecraftu by to mělo zvládnout, protože čtu pole podle typu a mixiny mají <code>require = 0</code>. To jsem ale ověřil jen na verzích, které mám lokálně.</p>
 
+<h3>Jak to vypadá na dalších verzích</h3>
+<figure>
+  <img src="img/08-neoforge-1.21.1.jpg" alt="NeoForge 1.21.1">
+  <figcaption><span class="tag after">NeoForge 1.21.1</span>Filtr <code>key:"A"</code> v Create Aero &amp; Colonies: skupina „In game“, tooltip s kontextem a kolizí s Flying [UNIVERSAL].</figcaption>
+</figure>
+<figure>
+  <img src="img/09-neoforge-26.1.2.jpg" alt="NeoForge 26.1.2">
+  <figcaption><span class="tag after">NeoForge 26.1.2</span>FTB Evolution 2, filtr <code>key:"C"</code>: nadpis skupiny „In game, no screen open (12)“ (nové vykreslování).</figcaption>
+</figure>
+<figure>
+  <img src="img/10-forge-1.19.2.jpg" alt="Forge 1.19.2">
+  <figcaption><span class="tag after">Forge 1.19.2</span>Reign of Nether, volba „Key“ + hledání „a“: skupiny „In game“ a „Anytime (clashes with everything)“.</figcaption>
+</figure>
+<figure>
+  <img src="img/11-forge-1.18.2.jpg" alt="Forge 1.18.2">
+  <figcaption><span class="tag after">Forge 1.18.2</span>Totéž na staré Controlling 9.0.</figcaption>
+</figure>
+
 <h2 id="overeno">Ověřeno vs. odhad</h2>
 <table>
   <tr><th>Tvrzení</th><th>Jak to vím</th></tr>
