@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controlling Context – přehled</title>
+<style>
+  :root {
+    --bg: #1e1e2e; --panel: #181825; --line: #313244; --text: #cdd6f4; --dim: #9399b2;
+    --accent: #f9e2af; --cyan: #89dceb; --red: #f38ba8; --green: #a6e3a1; --blue: #89b4fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  .wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+  nav { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+  nav a { display: block; color: var(--dim); text-decoration: none; padding: 5px 10px; border-left: 2px solid var(--line); }
+  nav a:hover { color: var(--text); border-left-color: var(--accent); }
+  nav .t { color: var(--accent); font-weight: 600; margin-bottom: 10px; }
+  h1 { font-size: 2.1rem; margin: 0 0 6px; }
+  h2 { font-size: 1.4rem; margin: 52px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 26px 0 8px; color: var(--accent); }
+  p, li { max-width: 76ch; }
+  .lead { color: var(--dim); font-size: 1.1rem; max-width: 70ch; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font: 0.88em ui-monospace, "JetBrains Mono", monospace; color: var(--cyan); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { border: 0; padding: 0; background: none; color: var(--text); }
+  figure { margin: 18px 0 26px; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; image-rendering: pixelated; }
+  figcaption { color: var(--dim); font-size: 0.9rem; margin-top: 8px; max-width: 76ch; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .pair figure { margin: 18px 0 8px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; margin-right: 6px; vertical-align: 1px; }
+  .before { background: #3b1f2a; color: var(--red); } .after { background: #1f3a2a; color: var(--green); }
+  .ok { color: var(--green); } .no { color: var(--red); } .maybe { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; margin: 14px 0; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  .note { background: var(--panel); border-left: 3px solid var(--accent); padding: 10px 16px; border-radius: 0 6px 6px 0; max-width: 80ch; }
+  .note.warn { border-left-color: var(--red); }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } nav { display: none; } .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="t">Controlling Context</div>
+  <a href="#co">Co to je</a>
+  <a href="#problem">Problém</a>
+  <a href="#funkce">Funkce</a>
+  <a href="#pravidla">Jak se rozhoduje</a>
+  <a href="#install">Instalace a Prism hook</a>
+  <a href="#config">Konfigurace</a>
+  <a href="#compat">Kompatibilita</a>
+  <a href="#overeno">Ověřeno vs. odhad</a>
+  <a href="#omezeni">Omezení</a>
+  <a href="#vyvoj">Vývoj</a>
+</nav>
+<main>
+
+<h1>Controlling Context</h1>
+<p class="lead">Klientský addon pro mod <b>Controlling</b>. U každého bindu ukáže, v jakém kontextu se spustí, schová kolize, které se nikdy nepotkají, a při filtru na klávesu seskupí výsledky podle kontextu.</p>
+
+<h2 id="co">Co to je</h2>
+<p>Malý Forge mod pro <b>Minecraft 1.20.1</b>, který se na Controlling napojí mixiny. Controlling zůstává beze změny. Když Controlling chybí nebo má jinou vnitřní strukturu, addon se tiše vypne a nic nerozbije. Verze 0.1.0, licence MIT, projekt je v <code>~/Projects/controlling-context</code>.</p>
+
+<h2 id="problem">Problém, který řeší</h2>
+<p>Controlling vypisuje kolize jen jako seznam názvů („This key is also used for: …“). Nepoví, <b>kdy</b> se která akce provede. K tomu se v přehledu ukázaly dvě konkrétní chyby:</p>
+<ul>
+  <li><b>Tlačítko „Show Conflicts“ porovnává jen číselný kód klávesy</b>, bez kontextu i bez modifikátoru (<code>DisplayMode.CONFLICTING</code> ve zdroji Controlling). Vypíše proto i bindy, které se nemůžou potkat.</li>
+  <li><b>Forge u vlastních kontextů říká „koliduje“ se vším.</b> JEI „Add/Remove Bookmark“ běží jen v GUI nad itemem, přesto je označený jako kolize s pohybem (A = Strafe Left).</li>
+</ul>
+<div class="pair">
+  <figure>
+    <img src="img/02-before-jei-false-conflict.png" alt="Před: Strafe Left je červený kvůli JEI">
+    <figcaption><span class="tag before">PŘED</span>Strafe Left [A] je červený a tooltip hlásí kolizi s JEI bookmarkem, který se ve hře nikdy nespustí.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/03-after-harmless.png" alt="Po: Strafe Left bez kolize, JEI v šedé sekci">
+    <figcaption><span class="tag after">PO</span>Strafe Left už červený není. JEI bookmark je v šedé sekci „Same key, never active together“.</figcaption>
+  </figure>
+</div>
+
+<h2 id="funkce">Funkce</h2>
+
+<h3>1. Kontext každého bindu v tooltipu</h3>
+<p>Tooltip nad tlačítkem bindu má tři části: <b>kontext</b> tohoto bindu (azurově), <b>skutečné kolize</b> (červeně) a <b>stejnou klávesu, ale nikdy současně</b> (šedě). U každého bindu je v závorce id jeho kontextu.</p>
+<figure>
+  <img src="img/05-tooltip-three-sections.png" alt="Tooltip se třemi sekcemi">
+  <figcaption>„Go to next terminal tab“ (Integrated Terminals) na Tab: ve vlastním kontextu <i>V GUI</i>, skutečná kolize s <i>Refill Last (Stack)</i> a šedě <i>List Players</i> z kontextu <code>IN_GAME</code>, který se s ním nepotká.</figcaption>
+</figure>
+<figure>
+  <img src="img/01-tooltip-clash.png" alt="Tooltip u Walk Forwards">
+  <figcaption>Walk Forwards (W): kontext <i>Ve hře</i> a skutečná kolize s Create Ponder, který je <code>UNIVERSAL</code>, takže se spouští kdykoliv.</figcaption>
+</figure>
+
+<h3>2. Skrytí kolizí, které se nepotkají</h3>
+<p>Když se kontexty dvou bindů vylučují (jeden jen bez otevřené obrazovky, druhý jen s ní), bind se nepočítá jako kolize. Zmizí červený pruh a závorky <code>[ A ]</code> a bind se nezobrazí v „Show Conflicts“. Zůstane jen v šedé sekci tooltipu, takže informace nepropadne. Vypíná se volbou <code>hideHarmlessConflicts</code>.</p>
+<figure>
+  <img src="img/07-show-conflicts-real-only.png" alt="Show Conflicts jen se skutečnými kolizemi">
+  <figcaption>„Show Conflicts“ s filtrem na klávesu. Ve hře zbyly jen <i>Jump</i> a <i>Pneumatic Jet Boots Thrust</i> (oba Space, oba <code>IN_GAME</code>/<code>UNIVERSAL</code>). Strafe Left a JEI bookmark už v seznamu nejsou.</figcaption>
+</figure>
+
+<h3>3. Seskupení podle kontextu při filtru na klávesu</h3>
+<p>Když vyhledávání obsahuje filtr <code>key:</code> (například <code>key:"A"</code>), výsledky se rozdělí do skupin s nadpisem. Pořadí skupin: <i>Ve hře</i>, <i>V GUI</i>, vlastní kontexty podle abecedy, nakonec <i>Kdykoliv</i>. V nadpisu je počet bindů ve skupině. Po smazání filtru nadpisy zmizí.</p>
+<figure>
+  <img src="img/04-grouped-by-context.png" alt="Seskupení podle kontextu">
+  <figcaption>Filtr <code>key:"A"</code>: skupiny „In game, no screen open (9)“ a „In a screen (GUI) (13)“.</figcaption>
+</figure>
+<figure>
+  <img src="img/06-custom-context-groups.png" alt="Skupiny vlastních kontextů">
+  <figcaption>Konec téhož seznamu: skupiny pro vlastní kontexty (<code>JEI_GUI_HOVER</code>, Structurize <code>BLUEPRINT_WINDOW</code>, Tetra <code>toolbelt</code>) a skupina <i>Anytime</i> (<code>UNIVERSAL</code>, koliduje se vším).</figcaption>
+</figure>
+<div class="note"><b>Pozor na filtr.</b> <code>key:"A"</code> hledá podřetězec v názvu klávesy, takže zachytí i „Sp<b>a</b>ce“, „Keypad“ a „T<b>a</b>b“. To je chování knihovny Searchables v Controlling, ne addonu.</div>
+
+<h2 id="pravidla">Jak se o kontextu rozhoduje</h2>
+<p>Základ je <b>Forge</b>: <code>KeyMapping.same</code> a <code>hasKeyModifierConflict</code> už berou ohled na modifikátor a kontext. To jsem ověřil přímo v bytekódu Forge 47.4 (obě metody volají <code>getKeyConflictContext</code>). Addon k tomu přidává jen jeden krok: kolizi, kterou Forge hlásí, označí za neškodnou, pokud se oba kontexty nemůžou potkat.</p>
+<table>
+  <tr><th>Kontext</th><th>Kdy je aktivní</th><th>Oblast (domain)</th></tr>
+  <tr><td><code>IN_GAME</code></td><td>žádná obrazovka není otevřená</td><td>GAME</td></tr>
+  <tr><td><code>GUI</code></td><td>nějaká obrazovka je otevřená</td><td>GUI</td></tr>
+  <tr><td><code>UNIVERSAL</code></td><td>vždy; Forge ho bere jako kolizi se vším</td><td>ANY</td></tr>
+  <tr><td>vlastní (JEI, Structurize, Tetra, …)</td><td>určuje mod</td><td>podle konfigurace, jinak podle názvu, jinak ANY</td></tr>
+</table>
+<p>Dva bindy jsou <b>neškodné</b>, jen když jedna oblast je GAME a druhá GUI. V ostatních případech (včetně neznámé oblasti ANY) platí verdikt Forge, takže addon nikdy nezakryje kolizi, o které neví jistě, že neexistuje.</p>
+<p>Vlastní kontext se zařadí takto: nejdřív záznam v <code>contextDomains</code>, pak podle názvu (<code>GUI</code>, <code>SCREEN</code>, <code>MENU</code>, <code>WINDOW</code> = GUI; <code>IN_GAME</code> = GAME), jinak ANY.</p>
+<div class="note warn"><b>Co addon neumí.</b> Podmínky typu „musím držet item“ nebo „musím mít na sobě Mekasuit“ nejsou v kontextu zapsané. Mod je skrývá v kódu handleru. Takový bind addon pořád ukáže jako kolizi, protože bez znalosti konkrétního modu nejde poznat, že akce bez itemu nic neudělá.</div>
+
+<h2 id="install">Instalace a Prism hook</h2>
+<h3>Ruční instalace</h3>
+<pre><code>cd ~/Projects/controlling-context
+./gradlew build
+cp build/libs/ctrlcontext-0.1.0.jar "&lt;instance&gt;/minecraft/mods/"</code></pre>
+
+<h3>Automaticky přes Prism (jen u tebe lokálně)</h3>
+<p>Skript <code>hook/prism-install-ctrlcontext.py</code> se spouští před startem instance. Najde v <code>mods/</code> jar <code>Controlling*</code> a když má odpovídající build addonu (stejná verze Minecraftu i loader), zkopíruje ho jako <code>mods/ctrlcontext-addon.jar</code>. <b>Nic nemaže</b>, jen přepisuje vlastní soubor, a vždy skončí s kódem 0, takže nikdy nezablokuje start hry. Zápisy jdou do <code>~/.local/share/controlling-context/hook.log</code>.</p>
+<p>Zbývá <b>jeden krok v GUI</b> (nechal jsem ho na tobě, protože Prism běží a přepsal by ruční úpravu konfigurace při ukončení):</p>
+<ol>
+  <li>Prism Launcher → <b>Settings → Custom Commands</b>.</li>
+  <li>Do <b>Pre-launch command</b> vlož: <code>/home/richieee/.local/share/controlling-context/prism-install-ctrlcontext.py</code></li>
+  <li>Uložit. Platí pro všechny instance; ty bez Controlling hook přeskočí.</li>
+</ol>
+<p>Po každém novém buildu spusť <code>./hook/install-to-store.sh</code>, který vloží jar do úložiště, odkud hook čte. Úložiště obsahuje soubory <code>ctrlcontext-&lt;verze&gt;+mc&lt;mc&gt;-&lt;loader&gt;.jar</code>.</p>
+<p>Co už je nasazené: addon je teď v instancích <b>Valhelsia 6</b> a <b>Star Technology</b> (obě Controlling 12.0.2 pro Forge 1.20.1), protože jsem skript na nich vyzkoušel.</p>
+
+<h2 id="config">Konfigurace</h2>
+<p>Soubor <code>config/ctrlcontext-client.toml</code> v instanci (vznikne při prvním startu).</p>
+<table>
+  <tr><th>Volba</th><th>Výchozí</th><th>Význam</th></tr>
+  <tr><td><code>groupOnKeyFilter</code></td><td>true</td><td>seskupit seznam podle kontextu, když hledání obsahuje <code>key:</code></td></tr>
+  <tr><td><code>showContextInTooltip</code></td><td>true</td><td>ukázat kontext bindu a bindů, se kterými koliduje</td></tr>
+  <tr><td><code>showHarmless</code></td><td>true</td><td>vypsat šedě bindy se stejnou klávesou, které se nepotkají</td></tr>
+  <tr><td><code>maxTooltipLines</code></td><td>8</td><td>kolik řádků na sekci, zbytek jako „+N dalších“ (1 až 64)</td></tr>
+  <tr><td><code>hideHarmlessConflicts</code></td><td>true</td><td>bez červeného značení a bez výpisu v „Show Conflicts“</td></tr>
+  <tr><td><code>contextDomains</code></td><td>[]</td><td>ruční zařazení vlastního kontextu, např. <code>"JeiForgeKeyConflictContexts.JEI_GUI_HOVER=GUI"</code></td></tr>
+</table>
+
+<h2 id="compat">Kompatibilita</h2>
+<p>Mixiny míří na třídy Controlling podle názvu (<code>@Pseudo</code>, <code>require = 0</code>) a vnitřek řádku čtou reflexí podle <b>typu</b> polí, ne podle jejich jmen. Přejmenování polí ani chybějící třída addon nerozbijí, jen funkci vypnou. Chyba v hooku se zaloguje jednou a hook se vypne.</p>
+<table>
+  <tr><th>Controlling</th><th>Minecraft / loader</th><th>Stav</th></tr>
+  <tr><td>12.0.2</td><td>1.20.1 Forge</td><td class="ok">hotovo a vyzkoušeno ve hře (Valhelsia 6)</td></tr>
+  <tr><td>9.0</td><td>1.18.2 Forge (Vault Hunters)</td><td class="no">není; jiné API Minecraftu a jiný build</td></tr>
+  <tr><td>19.0.5</td><td>1.21.1 NeoForge (FTB Skies 2, Create Aero, Tensura)</td><td class="maybe">zatím ne; potřebuje samostatný build</td></tr>
+  <tr><td>26.x</td><td>26.1 NeoForge, 26.3 Fabric, 1.21.8 Fabric</td><td class="no">ne</td></tr>
+  <tr><td>2.1.x, 3.0.6</td><td>1.7.10 a starší (GTNH, GregBlock)</td><td class="no">jiný mod se stejným jménem, nepodporováno</td></tr>
+</table>
+<p><b>Důležité:</b> „na jakoukoliv verzi Controlling“ platí v rámci jedné verze Minecraftu a jednoho loaderu. Jiná verze Minecraftu nebo loader znamená samostatný build addonu, protože se liší API (balíčky Forge a NeoForge, vykreslování, konfigurace). Hook si správný build vybere podle <code>mmc-pack.json</code> a pro instanci bez buildu nic neudělá.</p>
+
+<h2 id="overeno">Ověřeno vs. odhad</h2>
+<table>
+  <tr><th>Tvrzení</th><th>Jak to vím</th></tr>
+  <tr><td>Addon se načte, vytvoří config a upraví tooltip i seznam</td><td class="ok">ověřeno ve hře (screenshoty výše)</td></tr>
+  <tr><td>Forge při stisku předá klik <b>všem</b> bindům na dané klávese, ne jen jednomu</td><td class="ok">ověřeno v bytekódu <code>KeyMapping.click</code> a <code>set</code> (procházejí <code>getAll</code>, Forge 47.4); co která akce pak udělá, určuje její handler</td></tr>
+  <tr><td><code>same()</code> a modifikátorová kolize berou ohled na kontext</td><td class="ok">ověřeno v bytekódu Forge</td></tr>
+  <tr><td>„Show Conflicts“ v Controlling porovnává jen kód klávesy</td><td class="ok">ověřeno ve zdroji i chováním ve hře</td></tr>
+  <tr><td>Controlling v jaru má metodu <code>m_264257_</code>, ne <code>refreshEntry</code></td><td class="ok">ověřeno <code>javap</code> na reálném jaru (první verze tím selhala, opraveno)</td></tr>
+  <tr><td>Zařazení neznámého vlastního kontextu podle jména</td><td class="maybe">heuristika; opravitelná přes <code>contextDomains</code></td></tr>
+  <tr><td>Chování u jiných verzí Controlling než 12.0.2</td><td class="maybe">neprozkoušeno, jen navrženo odolně</td></tr>
+</table>
+
+<h2 id="omezeni">Omezení</h2>
+<ul>
+  <li>Jen Minecraft 1.20.1 Forge (viz kompatibilita).</li>
+  <li>Hlavička skupiny není klikatelná a nejde sbalit.</li>
+  <li>Seskupení se spouští jen filtrem <code>key:</code>, ne jiným hledáním.</li>
+  <li>Dlouhé id vlastních kontextů se v tooltipu zalamují uprostřed slova (jen vzhled).</li>
+  <li>Podmínky „item v ruce“ addon nezná (viz výše).</li>
+  <li>Začátek startu hry může zdržet dialog „Updating Essential…“ (nesouvisí s addonem; při testu jsem volil „Skip Update“).</li>
+</ul>
+
+<h2 id="vyvoj">Vývoj</h2>
+<pre><code>./gradlew build                 # build/libs/ctrlcontext-0.1.0.jar
+./hook/install-to-store.sh      # vloží jar do úložiště pro hook</code></pre>
+<table>
+  <tr><th>Soubor</th><th>Úloha</th></tr>
+  <tr><td><code>mixin/ControllingKeyEntryMixin</code></td><td>po <code>refreshEntry</code> vymění tooltip a vyčistí falešnou kolizi</td></tr>
+  <tr><td><code>mixin/ControllingScreenMixin</code></td><td>po <code>filterKeys(String)</code> filtruje „Show Conflicts“ a seskupuje</td></tr>
+  <tr><td><code>mixin/KeyBindsScreenAccess</code></td><td>accessor na vanilla seznam kláves</td></tr>
+  <tr><td><code>client/ContextInfo</code></td><td>id, oblast a vztah dvou bindů (kolize, neškodné, nic)</td></tr>
+  <tr><td><code>client/TooltipBuilder</code></td><td>sestavení tooltipu</td></tr>
+  <tr><td><code>client/GroupingHelper</code>, <code>ContextHeaderEntry</code></td><td>seskupení a řádek nadpisu</td></tr>
+  <tr><td><code>client/EntryAccess</code></td><td>čtení polí řádku Controlling reflexí podle typu</td></tr>
+  <tr><td><code>hook/</code></td><td>Prism pre-launch skript a instalace do úložiště</td></tr>
+</table>
+<p>První build stahuje Minecraft, Forge a Gradle, trvá okolo 7 minut. Další jsou rychlé.</p>
+
+</main>
+</div>
+</body>
+</html>
