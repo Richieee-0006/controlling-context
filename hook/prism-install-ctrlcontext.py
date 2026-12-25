@@ -2,9 +2,10 @@
 """Prism Launcher pre-launch hook: install the Controlling Context addon next to Controlling.
 
 Prism exports INST_DIR and INST_MC_DIR to the pre-launch command. If the instance's mods
-folder contains a Controlling jar and the store has a matching addon build (same Minecraft
-version and loader), the addon is copied to mods/ctrlcontext-addon.jar. It never deletes
-anything and never fails the launch: every problem is logged and the script exits 0.
+folder contains Controlling (any version, found by file name or by its classes), the hook
+picks the addon build whose Minecraft range and loader fit the instance (store/index.json)
+and copies it to mods/ctrlcontext-addon.jar. It never deletes anything and never fails the
+launch: every problem is logged and the script exits 0.
 """
 import hashlib
 import json
@@ -13,6 +14,7 @@ import re
 import shutil
 import sys
 import time
+import zipfile
 
 STORE = os.path.expanduser(os.environ.get("CTRLCONTEXT_STORE", "~/.local/share/controlling-context"))
 LOG = os.path.join(STORE, "hook.log")
@@ -23,6 +25,7 @@ LOADERS = {
     "net.fabricmc.fabric-loader": "fabric",
     "org.quiltmc.quilt-loader": "quilt",
 }
+MARKER = "com/blamejared/controlling/client/NewKeyBindsScreen.class"
 
 
 def log(msg: str) -> None:
@@ -42,8 +45,35 @@ def sha(path: str) -> str:
     return h.hexdigest()
 
 
-def parse_version(name: str):
-    return tuple(int(x) for x in re.findall(r"\d+", name.split("+")[0]))
+def vtuple(v: str):
+    return tuple(int(x) for x in re.findall(r"\d+", v.split("-")[0]))
+
+
+def find_controlling(mods: str):
+    """Return the file name of the Controlling jar, or None. Name first, then class scan."""
+    jars = [n for n in os.listdir(mods) if n.endswith(".jar") and n != TARGET_NAME]
+    for n in jars:
+        if re.match(r"controlling", n, re.I):
+            return n
+    for n in jars:  # renamed jar: look for the Controlling classes
+        try:
+            with zipfile.ZipFile(os.path.join(mods, n)) as z:
+                z.getinfo(MARKER)
+                return n
+        except (KeyError, zipfile.BadZipFile, OSError):
+            continue
+    return None
+
+
+def pick(index, mc: str, loaders):
+    mcv = vtuple(mc)
+    fits = [e for e in index
+            if e["loader"] in loaders and vtuple(e["mc_min"]) <= mcv <= vtuple(e["mc_max"])
+            and os.path.isfile(os.path.join(STORE, e["file"]))]
+    if not fits:
+        return None
+    fits.sort(key=lambda e: (mc in e.get("tested", []), vtuple(e["version"])), reverse=True)
+    return fits[0]
 
 
 def main() -> None:
@@ -54,7 +84,8 @@ def main() -> None:
     mods = os.path.join(mc_dir, "mods")
     if not os.path.isdir(mods):
         return
-    if not any(re.match(r"controlling", n, re.I) and n.endswith(".jar") for n in os.listdir(mods)):
+    ctrl = find_controlling(mods)
+    if ctrl is None:
         return
 
     try:
@@ -68,23 +99,28 @@ def main() -> None:
     if not mc or not loaders:
         log(f"unknown mc/loader ({mc!r}, {loaders}), skipping")
         return
-
-    best = None
-    for name in os.listdir(STORE) if os.path.isdir(STORE) else []:
-        m = re.fullmatch(r"ctrlcontext-(.+)\+mc(.+)-(\w+)\.jar", name)
-        if m and m.group(2) == mc and m.group(3) in loaders:
-            if best is None or parse_version(m.group(1)) > parse_version(best[0]):
-                best = (m.group(1), name)
-    if best is None:
-        log(f"Controlling present but no addon build for mc {mc} / {loaders}")
+    if all(l in ("fabric", "quilt") for l in loaders):
+        log(f"{ctrl}: {loaders[0]} has no key conflict contexts, nothing to add")
         return
 
-    src = os.path.join(STORE, best[1])
+    try:
+        with open(os.path.join(STORE, "index.json"), encoding="utf-8") as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        log("store/index.json missing or unreadable")
+        return
+    entry = pick(index, mc, loaders)
+    if entry is None:
+        log(f"{ctrl}: no addon build for mc {mc} / {loaders}. Build one: build-target.sh (see README)")
+        return
+
+    src = os.path.join(STORE, entry["file"])
     dst = os.path.join(mods, TARGET_NAME)
     if os.path.exists(dst) and sha(src) == sha(dst):
         return
     shutil.copyfile(src, dst)
-    log(f"installed {best[1]} -> {dst}")
+    note = "" if mc in entry.get("tested", []) else " (UNTESTED on this exact version)"
+    log(f"{ctrl}: installed {entry['file']}{note} -> {dst}")
 
 
 if __name__ == "__main__":
