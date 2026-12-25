@@ -47,18 +47,55 @@ public final class GroupingHelper {
         return false;
     }
 
+    /**
+     * Newer game versions return an unmodifiable view from children(). Controlling then exposes the real
+     * list through the interface method controlling$getChildren (mixed into the selection list).
+     */
+    @SuppressWarnings("unchecked")
+    private static List<KeyBindsList.Entry> mutableChildren(KeyBindsList list) {
+
+        try {
+            return (List<KeyBindsList.Entry>) list.getClass().getMethod("controlling$getChildren").invoke(list);
+        } catch(ReflectiveOperationException | RuntimeException e) {
+            return list.children();
+        }
+    }
+
+    /**
+     * Replaces the visible rows the way Controlling does it (clearEntries + addEntryInternal), so the
+     * game's own bookkeeping (positions, scroll height) stays in sync; falls back to editing the list.
+     */
+    private static void replaceEntries(KeyBindsList list, List<KeyBindsList.Entry> children, List<KeyBindsList.Entry> result) {
+
+        try {
+            java.lang.reflect.Method add = list.getClass().getMethod("addEntryInternal", KeyBindsList.Entry.class);
+            list.clearEntries();
+            for(KeyBindsList.Entry entry : result) {
+                add.invoke(list, entry);
+            }
+        } catch(ReflectiveOperationException | RuntimeException e) {
+            children.clear();
+            children.addAll(result);
+        }
+    }
+
     /** Drops rows that only share the key code with other binds but cannot really fire together. */
     public static void dropHarmless(KeyBindsList list) {
 
-        list.children().removeIf(entry -> {
+        List<KeyBindsList.Entry> children = mutableChildren(list);
+        List<KeyBindsList.Entry> kept = new ArrayList<>(children);
+        kept.removeIf(entry -> {
             Optional<KeyMapping> key = EntryAccess.keyOf(entry);
             return key.isPresent() && TooltipBuilder.analyze(key.get()).clashes().isEmpty();
         });
+        if(kept.size() != children.size()) {
+            replaceEntries(list, children, kept);
+        }
     }
 
     public static void regroup(KeyBindsList list) {
 
-        List<KeyBindsList.Entry> children = list.children();
+        List<KeyBindsList.Entry> children = mutableChildren(list);
         List<KeyBindsList.Entry> others = new ArrayList<>();
         Map<IKeyConflictContext, List<KeyBindsList.Entry>> groups = new IdentityHashMap<>();
         for(KeyBindsList.Entry entry : children) {
@@ -86,8 +123,7 @@ public final class GroupingHelper {
             result.add(new ContextHeaderEntry(title));
             result.addAll(entries);
         }
-        children.clear();
-        children.addAll(result);
+        replaceEntries(list, children, result);
         CtrlContext.LOG.debug("Grouped {} keybinds into {} context groups", result.size(), order.size());
     }
 
