@@ -24,7 +24,9 @@ public abstract class ControllingKeyEntryMixin {
 
     private static boolean ctrlcontext$failed;
 
-    @Inject(method = "refreshEntry()V", at = @At("RETURN"), remap = false, require = 0)
+    // Controlling overrides a vanilla method, so in the shipped jar it carries the SRG name
+    // (m_264257_); in a dev environment it is refreshEntry. Whichever exists gets the hook.
+    @Inject(method = {"refreshEntry()V", "m_264257_()V"}, at = @At("RETURN"), remap = false, require = 0)
     private void ctrlcontext$tooltip(CallbackInfo ci) {
 
         if(ctrlcontext$failed) {
