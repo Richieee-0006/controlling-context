@@ -1,0 +1,46 @@
+package cz.ctrlcontext.mixin;
+
+import cz.ctrlcontext.CtrlContext;
+import cz.ctrlcontext.client.EntryAccess;
+import cz.ctrlcontext.client.TooltipBuilder;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Optional;
+
+/**
+ * Replaces the tooltip Controlling puts on a key button with one that also states the conflict
+ * context. Targets the row class by name and is a no-op if the class or method is missing.
+ */
+@Pseudo
+@Mixin(targets = "com.blamejared.controlling.client.NewKeyBindsList$KeyEntry", remap = false)
+public abstract class ControllingKeyEntryMixin {
+
+    private static boolean ctrlcontext$failed;
+
+    @Inject(method = "refreshEntry()V", at = @At("RETURN"), remap = false, require = 0)
+    private void ctrlcontext$tooltip(CallbackInfo ci) {
+
+        if(ctrlcontext$failed) {
+            return;
+        }
+        try {
+            Object self = this;
+            Optional<KeyMapping> key = EntryAccess.keyOf(self);
+            Optional<Button> button = EntryAccess.changeButtonOf(self);
+            if(key.isPresent() && button.isPresent()) {
+                button.get().setTooltip(Tooltip.create(TooltipBuilder.build(key.get())));
+            }
+        } catch(Throwable t) {
+            ctrlcontext$failed = true;
+            CtrlContext.LOG.warn("Controlling Context: tooltip hook disabled after an error", t);
+        }
+    }
+
+}

@@ -1,0 +1,11 @@
+{
+  "ctrlcontext.context.UNIVERSAL": "Kdykoliv (koliduje se vším)",
+  "ctrlcontext.context.IN_GAME": "Ve hře, bez otevřeného GUI",
+  "ctrlcontext.context.GUI": "V GUI (otevřená obrazovka)",
+  "ctrlcontext.context.custom": "Vlastní kontext: %s",
+  "ctrlcontext.tooltip.context": "Kontext: %s",
+  "ctrlcontext.tooltip.clash": "Koliduje (spustí se současně):",
+  "ctrlcontext.tooltip.harmless": "Stejná klávesa, nikdy současně:",
+  "ctrlcontext.tooltip.more": "+%s dalších",
+  "ctrlcontext.group.header": "%s  (%s)"
+}
