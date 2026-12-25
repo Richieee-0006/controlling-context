@@ -7,6 +7,7 @@ import net.minecraftforge.client.settings.KeyConflictContext;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.List;
 import java.util.Locale;
 
 /** Describes {@link IKeyConflictContext}s and decides how two keybinds relate. */
@@ -19,6 +20,13 @@ public final class ContextInfo {
         HARMLESS,
         /** Same key and the contexts can be active together: a real conflict. */
         CLASH
+    }
+
+    /** Where a context can be active: only with no screen open, only with one open, or either/unknown. */
+    public enum Domain {
+        GAME,
+        GUI,
+        ANY
     }
 
     private ContextInfo() {
@@ -41,24 +49,91 @@ public final class ContextInfo {
             return e.getDeclaringClass().getSimpleName() + "." + e.name();
         }
         Class<?> cl = ctx.getClass();
-        try {
-            for(Field f : cl.getDeclaredFields()) {
-                if(Modifier.isStatic(f.getModifiers())) {
-                    f.setAccessible(true);
-                    if(f.get(null) == ctx) {
-                        return cl.getSimpleName() + "." + f.getName();
-                    }
-                }
-            }
-        } catch(ReflectiveOperationException | RuntimeException ignored) {
-            // fall through to the class name
-        }
         String name = cl.getName();
         int lambda = name.indexOf("$$Lambda");
+        Class<?> host = cl;
+        if(lambda > 0) {
+            try {
+                host = Class.forName(name.substring(0, lambda), false, cl.getClassLoader());
+            } catch(ReflectiveOperationException | LinkageError e) {
+                host = null;
+            }
+        }
+        for(Class<?> holder : new Class<?>[] {cl, host, cl.getEnclosingClass()}) {
+            String field = staticFieldHolding(holder, ctx);
+            if(field != null) {
+                return holder.getSimpleName() + "." + field;
+            }
+        }
         if(lambda > 0) {
             name = name.substring(0, lambda);
         }
         return name.substring(name.lastIndexOf('.') + 1);
+    }
+
+    private static String staticFieldHolding(Class<?> holder, IKeyConflictContext ctx) {
+
+        if(holder == null) {
+            return null;
+        }
+        try {
+            for(Field f : holder.getDeclaredFields()) {
+                if(Modifier.isStatic(f.getModifiers())) {
+                    f.setAccessible(true);
+                    if(f.get(null) == ctx) {
+                        return f.getName();
+                    }
+                }
+            }
+        } catch(ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            // not resolvable, caller falls back to the class name
+        }
+        return null;
+    }
+
+    /**
+     * Where a context can be active. Vanilla contexts are known; custom ones come from the config
+     * overrides first, then from their name (JEI_GUI_HOVER, BLUEPRINT_WINDOW, ...). Unknown means
+     * {@link Domain#ANY}, which keeps Forge's own verdict.
+     */
+    public static Domain domain(IKeyConflictContext ctx) {
+
+        if(ctx == KeyConflictContext.IN_GAME) {
+            return Domain.GAME;
+        }
+        if(ctx == KeyConflictContext.GUI) {
+            return Domain.GUI;
+        }
+        if(ctx == KeyConflictContext.UNIVERSAL) {
+            return Domain.ANY;
+        }
+        String id = id(ctx);
+        List<String> overrides = CtxConfig.domainOverrides();
+        for(String entry : overrides) {
+            int eq = entry.lastIndexOf('=');
+            if(eq > 0 && entry.substring(0, eq).trim().equals(id)) {
+                try {
+                    return Domain.valueOf(entry.substring(eq + 1).trim().toUpperCase(Locale.ROOT));
+                } catch(IllegalArgumentException ignored) {
+                    // malformed entry: keep looking
+                }
+            }
+        }
+        String up = id.toUpperCase(Locale.ROOT);
+        if(up.contains("IN_GAME") || up.contains("INGAME")) {
+            return Domain.GAME;
+        }
+        if(up.contains("GUI") || up.contains("SCREEN") || up.contains("MENU") || up.contains("WINDOW")) {
+            return Domain.GUI;
+        }
+        return Domain.ANY;
+    }
+
+    public static boolean disjoint(IKeyConflictContext a, IKeyConflictContext b) {
+
+        Domain da = domain(a);
+        Domain db = domain(b);
+        return da != Domain.ANY && db != Domain.ANY && da != db;
     }
 
     public static Component label(IKeyConflictContext ctx) {
@@ -92,8 +167,8 @@ public final class ContextInfo {
     }
 
     /**
-     * Relation of {@code other} to {@code key}. The clash test is the one Forge uses for the red
-     * marker (context and modifier aware), so this never contradicts it.
+     * Relation of {@code other} to {@code key}. Starts from Forge's own clash test (context and
+     * modifier aware) and demotes it to harmless when the two contexts can never be active together.
      */
     public static Relation relation(KeyMapping key, KeyMapping other) {
 
@@ -101,7 +176,9 @@ public final class ContextInfo {
             return Relation.NONE;
         }
         if(key.same(other) || key.hasKeyModifierConflict(other)) {
-            return Relation.CLASH;
+            // Forge says the contexts "conflict"; custom ones (JEI, ...) claim that against everything.
+            boolean never = CtxConfig.hideHarmless() && disjoint(contextOf(key), contextOf(other));
+            return never ? Relation.HARMLESS : Relation.CLASH;
         }
         if(key.getKey().equals(other.getKey()) && key.getKeyModifier() == other.getKeyModifier()) {
             return Relation.HARMLESS;

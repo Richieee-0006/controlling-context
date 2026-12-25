@@ -14,11 +14,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class EntryAccess {
 
-    private record Fields(Field key, Field button) {
+    private record Fields(Field key, Field button, Field collision) {
 
     }
 
-    private static final Fields NONE = new Fields(null, null);
+    private static final Fields NONE = new Fields(null, null, null);
     private static final Map<Class<?>, Fields> CACHE = new ConcurrentHashMap<>();
 
     private EntryAccess() {
@@ -51,6 +51,20 @@ public final class EntryAccess {
         }
     }
 
+    /** Clears Controlling's own "has a conflict" flag (the red bar in the row). */
+    public static void clearCollision(Object entry) {
+
+        Field f = fields(entry.getClass()).collision();
+        if(f == null) {
+            return;
+        }
+        try {
+            f.setBoolean(entry, false);
+        } catch(ReflectiveOperationException | RuntimeException ignored) {
+            // flag stays as Controlling set it
+        }
+    }
+
     private static Fields fields(Class<?> type) {
 
         return CACHE.computeIfAbsent(type, EntryAccess::scan);
@@ -60,9 +74,13 @@ public final class EntryAccess {
 
         Field key = null;
         Field button = null;
+        Field collision = null;
         for(Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             for(Field f : c.getDeclaredFields()) {
-                if(f.getType() == KeyMapping.class && key == null) {
+                if(f.getType() == boolean.class && f.getName().toLowerCase().contains("collision")) {
+                    f.setAccessible(true);
+                    collision = f;
+                } else if(f.getType() == KeyMapping.class && key == null) {
                     f.setAccessible(true);
                     key = f;
                 } else if(Button.class.isAssignableFrom(f.getType())) {
@@ -75,7 +93,7 @@ public final class EntryAccess {
                 }
             }
         }
-        return key == null ? NONE : new Fields(key, button);
+        return key == null ? NONE : new Fields(key, button, collision);
     }
 
 }

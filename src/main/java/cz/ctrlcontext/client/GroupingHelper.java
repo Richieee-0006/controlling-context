@@ -28,6 +28,34 @@ public final class GroupingHelper {
         return filter != null && KEY_FILTER.matcher(filter).find();
     }
 
+    /** True when Controlling's "Show Conflicts" display mode is on (found by enum type, not by field name). */
+    public static boolean isConflictMode(Object screen) {
+
+        for(Class<?> c = screen.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for(java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if(f.getType().isEnum() && f.getType().getSimpleName().equals("DisplayMode")) {
+                    try {
+                        f.setAccessible(true);
+                        Object v = f.get(screen);
+                        return v instanceof Enum<?> e && e.name().equals("CONFLICTING");
+                    } catch(ReflectiveOperationException | RuntimeException e) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Drops rows that only share the key code with other binds but cannot really fire together. */
+    public static void dropHarmless(KeyBindsList list) {
+
+        list.children().removeIf(entry -> {
+            Optional<KeyMapping> key = EntryAccess.keyOf(entry);
+            return key.isPresent() && TooltipBuilder.analyze(key.get()).clashes().isEmpty();
+        });
+    }
+
     public static void regroup(KeyBindsList list) {
 
         List<KeyBindsList.Entry> children = list.children();

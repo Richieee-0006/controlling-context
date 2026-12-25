@@ -24,16 +24,21 @@ public abstract class ControllingScreenMixin {
     @Inject(method = "filterKeys(Ljava/lang/String;)V", at = @At("RETURN"), remap = false, require = 0)
     private void ctrlcontext$group(String filter, CallbackInfo ci) {
 
-        if(ctrlcontext$failed || !CtxConfig.groupOnKeyFilter() || !GroupingHelper.isKeyFilter(filter)) {
+        if(ctrlcontext$failed) {
             return;
         }
         try {
             Object self = this;
             KeyBindsList list = ((KeyBindsScreenAccess) self).ctrlcontext$getKeyBindsList();
-            GroupingHelper.regroup(list);
+            if(CtxConfig.hideHarmless() && GroupingHelper.isConflictMode(self)) {
+                GroupingHelper.dropHarmless(list);
+            }
+            if(CtxConfig.groupOnKeyFilter() && GroupingHelper.isKeyFilter(filter)) {
+                GroupingHelper.regroup(list);
+            }
         } catch(Throwable t) {
             ctrlcontext$failed = true;
-            CtrlContext.LOG.warn("Controlling Context: grouping hook disabled after an error", t);
+            CtrlContext.LOG.warn("Controlling Context: screen hook disabled after an error", t);
         }
     }
 

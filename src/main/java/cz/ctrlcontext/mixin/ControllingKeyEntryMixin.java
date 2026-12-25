@@ -1,6 +1,7 @@
 package cz.ctrlcontext.mixin;
 
 import cz.ctrlcontext.CtrlContext;
+import cz.ctrlcontext.client.CtxConfig;
 import cz.ctrlcontext.client.EntryAccess;
 import cz.ctrlcontext.client.TooltipBuilder;
 import net.minecraft.client.KeyMapping;
@@ -37,7 +38,15 @@ public abstract class ControllingKeyEntryMixin {
             Optional<KeyMapping> key = EntryAccess.keyOf(self);
             Optional<Button> button = EntryAccess.changeButtonOf(self);
             if(key.isPresent() && button.isPresent()) {
-                button.get().setTooltip(Tooltip.create(TooltipBuilder.build(key.get())));
+                TooltipBuilder.Analysis analysis = TooltipBuilder.analyze(key.get());
+                button.get().setTooltip(Tooltip.create(TooltipBuilder.build(key.get(), analysis)));
+                if(CtxConfig.hideHarmless() && analysis.clashes().isEmpty()) {
+                    // Controlling flagged the row from key equality alone; nothing can really fire together.
+                    EntryAccess.clearCollision(self);
+                    if(button.get().getMessage().getString().startsWith("[ ")) {
+                        button.get().setMessage(key.get().getTranslatedKeyMessage());
+                    }
+                }
             }
         } catch(Throwable t) {
             ctrlcontext$failed = true;

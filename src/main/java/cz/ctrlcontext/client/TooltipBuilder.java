@@ -17,14 +17,12 @@ public final class TooltipBuilder {
 
     }
 
-    public static MutableComponent build(KeyMapping key) {
+    /** Other binds on the same key, split by whether they can really fire together with it. */
+    public record Analysis(List<KeyMapping> clashes, List<KeyMapping> harmless) {
 
-        MutableComponent out = Component.translatable(key.getCategory());
-        if(CtxConfig.showContextInTooltip()) {
-            out.append(CommonComponents.NEW_LINE)
-                    .append(Component.translatable("ctrlcontext.tooltip.context", ContextInfo.label(ContextInfo.contextOf(key)))
-                            .withStyle(ChatFormatting.AQUA));
-        }
+    }
+
+    public static Analysis analyze(KeyMapping key) {
 
         List<KeyMapping> clashes = new ArrayList<>();
         List<KeyMapping> harmless = new ArrayList<>();
@@ -36,10 +34,21 @@ public final class TooltipBuilder {
                 }
             }
         }
+        return new Analysis(clashes, harmless);
+    }
 
-        section(out, "ctrlcontext.tooltip.clash", ChatFormatting.RED, clashes);
+    public static MutableComponent build(KeyMapping key, Analysis analysis) {
+
+        MutableComponent out = Component.translatable(key.getCategory());
+        if(CtxConfig.showContextInTooltip()) {
+            out.append(CommonComponents.NEW_LINE)
+                    .append(Component.translatable("ctrlcontext.tooltip.context", ContextInfo.label(ContextInfo.contextOf(key)))
+                            .withStyle(ChatFormatting.AQUA));
+        }
+
+        section(out, "ctrlcontext.tooltip.clash", ChatFormatting.RED, analysis.clashes());
         if(CtxConfig.showHarmless()) {
-            section(out, "ctrlcontext.tooltip.harmless", ChatFormatting.GRAY, harmless);
+            section(out, "ctrlcontext.tooltip.harmless", ChatFormatting.GRAY, analysis.harmless());
         }
         return out;
     }
