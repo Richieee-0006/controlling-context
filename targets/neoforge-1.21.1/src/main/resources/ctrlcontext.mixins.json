@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "cz.ctrlcontext.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [],
+  "client": [
+    "KeyBindsScreenAccess",
+    "ControllingKeyEntryMixin",
+    "ControllingScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
